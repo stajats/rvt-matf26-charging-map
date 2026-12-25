@@ -44,7 +44,7 @@ def to_item(charger):
     return {
         "id": str(charger["ID"]),
         "town_normalized": town_normalized,
-        "town": town_raw.strip(),
+        "town": town_raw.strip() or town_normalized,
         "title": addressinfo.get("Title") or "N/A",
         "addressLine1": addressinfo.get("AddressLine1") or "N/A",
         "postcode": addressinfo.get("Postcode") or "N/A",
