@@ -11,6 +11,7 @@ from functions.responses import json_response
 OCM_URL = "https://api.openchargemap.io/v3/poi"
 
 def fetch_chargers():
+    
     params = {
         "key": os.environ["OCM_API_KEY"],
         "countrycode": "RS",
@@ -29,31 +30,51 @@ def fetch_chargers():
         return json.load(response)
 
 def to_item(charger):
-
     addressinfo = charger.get("AddressInfo") or {}
     town_raw = addressinfo.get("Town") or ""
     town_normalized = town_from_address(addressinfo)
-    latitude = addressinfo.get("Latitude")
-    longitude = addressinfo.get("Longitude")
 
-    if latitude is None or longitude is None:
-        return None
     if not town_normalized:
         return None
 
-    return {
+    item = {
         "id": str(charger["ID"]),
         "town_normalized": town_normalized,
         "town": town_raw.strip() or town_normalized,
         "title": addressinfo.get("Title") or "N/A",
         "addressLine1": addressinfo.get("AddressLine1") or "N/A",
         "postcode": addressinfo.get("Postcode") or "N/A",
-        "latitude": Decimal(str(latitude)),
-        "longitude": Decimal(str(longitude)),
+        "latitude": Decimal(str(addressinfo["Latitude"])),
+        "longitude": Decimal(str(addressinfo["Longitude"])),
         "numberOfPoints": charger.get("NumberOfPoints") or 0,
-        "isRecentlyVerified": charger.get("IsRecentlyVerified", False)
+        "isRecentlyVerified": charger.get("IsRecentlyVerified", False),
+        "dateLastVerified": charger.get("DateLastVerified"),
+        "dateLastStatusUpdate": charger.get("DateLastStatusUpdate"),
+        "usageCost": charger.get("UsageCost"),
+        "usageTypeID": charger.get("UsageTypeID"),
+        "statusTypeID": charger.get("StatusTypeID"),
+        "operatorID": charger.get("OperatorID"),
     }
-    
+
+    connections = charger.get("Connections") or []
+
+    if connections:
+        item["connections"] = [
+            {
+                "connectionTypeID": connection.get("ConnectionTypeID"),
+                "statusTypeID": connection.get("StatusTypeID"),
+                "levelID": connection.get("LevelID"),
+                "powerKW": Decimal(str(connection["PowerKW"]))
+                    if connection.get("PowerKW") is not None else None,
+                "currentTypeID": connection.get("CurrentTypeID"),
+                "voltage": connection.get("Voltage"),
+                "amps": connection.get("Amps"),
+                "quantity": connection.get("Quantity"),
+            }
+            for connection in connections
+        ]
+
+    return item
 
 def remove_outdated_chargers(current_ids):
     existing_ids = set()
