@@ -2,7 +2,6 @@ service: ev-chargers
 
 frameworkVersion: "3"
 
-# Reads .env, so ${env:OCM_API_KEY} gets your key without it being in this file.
 useDotenv: true
 
 provider:
@@ -23,7 +22,7 @@ provider:
         - GET
       allowedHeaders:
         - Content-Type
-        
+
   iam:
     role:
       statements:
@@ -36,7 +35,6 @@ provider:
             - !GetAtt ChargersTable.Arn
             - !Join ["/", [!GetAtt ChargersTable.Arn, "index", "*"]]
 
-# Only the Python code goes into the Lambdas' zip.
 package:
   patterns:
     - "!**"
@@ -52,9 +50,6 @@ custom:
     host: http://ministack
     edgePort: 4566
 
-# TODO: the Lambdas.
-#   - syncChargers: functions/sync_chargers.handler, started by a schedule (and it needs the OCM key)
-#   - getChargers:  functions/get_chargers.handler, started by GET /chargers
 functions:
   syncChargers:
     handler: functions/sync_chargers.handler

@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from functions.db import table
 from functions.towns import town_from_address
+from functions.responses import json_response
 
 OCM_URL = "https://api.openchargemap.io/v3/poi"
 
@@ -27,44 +28,16 @@ def fetch_chargers():
     with urllib.request.urlopen(request) as response:
         return json.load(response)
 
-
-import unicodedata
-
-
-CYRILLIC_TO_LATIN = str.maketrans({
-    "а": "a", "б": "b", "в": "v", "г": "g", "д": "d",
-    "ђ": "dj", "е": "e", "ж": "z", "з": "z", "и": "i",
-    "ј": "j", "к": "k", "л": "l", "љ": "lj", "м": "m",
-    "н": "n", "њ": "nj", "о": "o", "п": "p", "р": "r",
-    "с": "s", "т": "t", "ћ": "c", "у": "u", "ф": "f",
-    "х": "h", "ц": "c", "ч": "c", "џ": "dz", "ш": "s"
-})
-
-
-def town_from_address(town):
-    if not town:
-        return ""
-
-    town = town.strip().casefold()
-    town = town.translate(CYRILLIC_TO_LATIN)
-
-    town = town.replace("đ", "dj")
-    town = town.replace("č", "c")
-    town = town.replace("ć", "c")
-    town = town.replace("š", "s")
-    town = town.replace("ž", "z")
-
-    town = unicodedata.normalize("NFKD", town)
-    town = "".join(c for c in town if c.isalnum())
-
-    return town
-
 def to_item(charger):
 
     addressinfo = charger.get("AddressInfo") or {}
     town_raw = addressinfo.get("Town") or ""
-    town_normalized = town_from_address(town_raw)
+    town_normalized = town_from_address(addressinfo)
+    latitude = addressinfo.get("Latitude")
+    longitude = addressinfo.get("Longitude")
 
+    if latitude is None or longitude is None:
+        return None
     if not town_normalized:
         return None
 
@@ -75,8 +48,8 @@ def to_item(charger):
         "title": addressinfo.get("Title") or "N/A",
         "addressLine1": addressinfo.get("AddressLine1") or "N/A",
         "postcode": addressinfo.get("Postcode") or "N/A",
-        "latitude": Decimal(str(addressinfo["Latitude"])),
-        "longitude": Decimal(str(addressinfo["Longitude"])),
+        "latitude": Decimal(str(latitude)),
+        "longitude": Decimal(str(longitude)),
         "numberOfPoints": charger.get("NumberOfPoints") or 0,
         "isRecentlyVerified": charger.get("IsRecentlyVerified", False)
     }
@@ -118,10 +91,7 @@ def handler(event, context):
     current_ids = {str(charger["ID"]) for charger in chargers}
     deleted = remove_outdated_chargers(current_ids)
 
-    return {
-        "statusCode": 200,
-        "body": json.dumps({
-            "count": len(items),
-            "deleted": deleted
-        })
-    }
+    return json_response(200, {
+        "count": len(items),
+        "deleted": deleted
+    })
