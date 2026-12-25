@@ -1,36 +1,107 @@
-// The page doesn't know where the API is: it comes from the address, ?api=http://...
-const API_URL = new URLSearchParams(location.search).get("api");
+
+const API_URL = "http://2f48d3b8.execute-api.localhost:4566";
 const SERBIA_CENTER = [44.0165, 21.0059];
 
 const status = document.querySelector("#status");
+const townInput = document.querySelector("#town");
 
-// The map of Serbia, with OpenStreetMap tiles. The markers go into one group, so they are easy to clear.
 const map = L.map("map").setView(SERBIA_CENTER, 7);
+
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-  attribution: "&copy; OpenStreetMap contributors",
+    attribution: "&copy; OpenStreetMap contributors",
 }).addTo(map);
+
 const markers = L.layerGroup().addTo(map);
 
-// TODO: the popup for one charger: naziv, adresa, grad i poštanski broj, broj priključaka, verifikovan, ID.
-//       Write "N/A" when a value is missing. Use textContent, not innerHTML: the text comes from OCM.
-// const popupFor = (charger) => { ... };
+const popupFor = (charger) => {
+    const container = document.createElement("div");
 
-// TODO: one marker per charger, L.marker([latitude, longitude]).bindPopup(...).addTo(markers),
-//       zoom the map to them (map.fitBounds) and write "Prikazano N punjača" into status.
-// const showChargers = (data) => { ... };
+    const title = document.createElement("strong");
+    title.textContent = charger.title || "N/A";
+    container.appendChild(title);
+
+    const fields = [
+        ["Adresa", charger.addressLine1],
+        ["Grad", charger.town],
+        ["Poštanski broj", charger.postcode],
+        ["Broj priključaka", charger.numberOfPoints],
+        ["Verifikovan", charger.isRecentlyVerified === true
+            ? "Da"
+            : charger.isRecentlyVerified === false
+                ? "Ne"
+                : "N/A"],
+        ["ID", charger.id],
+    ];
+
+    for (const [label, value] of fields) {
+        const paragraph = document.createElement("p");
+        paragraph.textContent = `${label}: ${value ?? "N/A"}`;
+        container.appendChild(paragraph);
+    }
+
+    return container;
+};
+
+const showChargers = (data) => {
+    markers.clearLayers();
+
+    const chargers = data.chargers || [];
+    const bounds = [];
+
+    let displayed = 0;
+
+    for (const charger of chargers) {
+        const latitude = Number(charger.latitude);
+        const longitude = Number(charger.longitude);
+
+        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+            continue;
+        }
+
+        const marker = L.marker([latitude, longitude]);
+
+        marker.bindPopup(popupFor(charger));
+        marker.addTo(markers);
+
+        bounds.push([latitude, longitude]);
+        displayed++;
+    }
+
+    if (bounds.length > 0) {
+        map.fitBounds(bounds, { padding: [30, 30], maxZoom: 13 });
+    }
+
+    status.textContent = `Prikazano ${displayed} punjača`;
+};
 
 const loadChargers = async (town) => {
-  // TODO: GET `${API_URL}/chargers?town=...` with fetch, then showChargers(...) with the answer
-  status.textContent = `TODO: pretraga za "${town}" još nije napravljena`;
+    if (!town.trim()) {
+        throw new Error("Unesite naziv grada");
+    }
+
+    status.textContent = "Učitavanje punjača...";
+
+    const url = `${API_URL.replace(/\/+$/, "")}/chargers?town=${encodeURIComponent(town)}`;
+    const response = await fetch(url);
+
+    if (!response.ok) {
+        throw new Error(`API greška: HTTP ${response.status}`);
+    }
+
+    const data = await response.json();
+    showChargers(data);
 };
 
 document.querySelector("#search").addEventListener("submit", (event) => {
-  event.preventDefault();
-  loadChargers(document.querySelector("#town").value).catch((error) => {
-    status.textContent = `Greška: ${error.message}. Detalji su u konzoli browsera.`;
-  });
+    event.preventDefault();
+
+    loadChargers(townInput.value).catch((error) => {
+        console.error(error);
+        status.textContent = `Greška: ${error.message}`;
+    });
 });
 
-if (!API_URL) {
-  status.textContent = "Dodaj ?api=<URL iz npm run url> na kraj adrese stranice.";
-}
+loadChargers(townInput.value).catch((error) => {
+    console.error(error);
+    status.textContent = `Greška: ${error.message}`;
+});
