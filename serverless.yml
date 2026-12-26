@@ -20,6 +20,7 @@ provider:
         - "*"
       allowedMethods:
         - GET
+        - POST
       allowedHeaders:
         - Content-Type
 
@@ -60,6 +61,9 @@ functions:
       - schedule:
           rate: rate(6 hours)
           enabled: true
+      - httpApi:
+          path: /sync
+          method: POST
 
   getChargers:
     handler: functions/get_chargers.handler

@@ -1,11 +1,12 @@
-
 const API_URL = "http://2f48d3b8.execute-api.localhost:4566";
 const SERBIA_CENTER = [44.0165, 21.0059];
 
 const details = document.querySelector("#details");
 const status = document.querySelector("#status");
-
 const townInput = document.querySelector("#town");
+
+let loadedChargers = [];
+let currentTown = townInput.value;
 
 const map = L.map("map").setView(SERBIA_CENTER, 7);
 
@@ -13,7 +14,31 @@ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     attribution: "&copy; OpenStreetMap contributors",
 }).addTo(map);
 
-const markers = L.layerGroup().addTo(map);
+const markers = L.markerClusterGroup({
+    showCoverageOnHover: false,
+    spiderfyOnMaxZoom: true,
+    maxClusterRadius: 50,
+});
+
+map.addLayer(markers);
+const applyFilters = () => {
+    const verifiedOnly = document.querySelector("#verified-only").checked;
+    const minPoints = Number(document.querySelector("#min-points").value);
+
+    const filteredChargers = loadedChargers.filter((charger) => {
+        if (verifiedOnly && !charger.isRecentlyVerified) {
+            return false;
+        }
+
+        if ((charger.numberOfPoints || 0) < minPoints) {
+            return false;
+        }
+
+        return true;
+    });
+
+    showChargers({ chargers: filteredChargers });
+};
 
 const popupFor = (charger) => {
     const container = document.createElement("div");
@@ -97,16 +122,17 @@ const showDetails = (charger) => {
 
 
 const createMarker = (charger) => {
-    const color = charger.isRecentlyVerified ? "#2e9d50" : "#e69b32";
+    const color = charger.isRecentlyVerified ? "verified" : "unverified";
 
-    return L.circleMarker(
+    return L.marker(
         [Number(charger.latitude), Number(charger.longitude)],
         {
-            radius: 8,
-            color: color,
-            fillColor: color,
-            fillOpacity: 0.8,
-            weight: 2,
+            icon: L.divIcon({
+                className: "charger-div-icon",
+                html: `<span class="charger-marker ${color}"></span>`,
+                iconSize: [18, 18],
+                iconAnchor: [9, 9],
+            }),
         }
     );
 };
@@ -143,14 +169,15 @@ const showChargers = (data) => {
     status.textContent = `Prikazano ${displayed} punjača`;
 };
 
-const loadChargers = async (town) => {
-    if (!town.trim()) {
-        throw new Error("Unesite naziv grada");
-    }
-
+const loadChargers = async (town = "") => {
+    currentTown = town.trim();
     status.textContent = "Učitavanje punjača...";
 
-    const url = `${API_URL.replace(/\/+$/, "")}/chargers?town=${encodeURIComponent(town)}`;
+    const query = currentTown
+        ? `?town=${encodeURIComponent(currentTown)}`
+        : "";
+
+    const url = `${API_URL.replace(/\/+$/, "")}/chargers${query}`;
     const response = await fetch(url);
 
     if (!response.ok) {
@@ -158,7 +185,8 @@ const loadChargers = async (town) => {
     }
 
     const data = await response.json();
-    showChargers(data);
+    loadedChargers = data.chargers || [];
+    applyFilters();
 };
 
 document.querySelector("#search").addEventListener("submit", (event) => {
@@ -170,7 +198,54 @@ document.querySelector("#search").addEventListener("submit", (event) => {
     });
 });
 
+document.querySelector("#all-chargers").addEventListener("click", () => {
+    townInput.value = "";
+    loadChargers("").catch((error) => {
+        console.error(error);
+        status.textContent = `Greška: ${error.message}`;
+    });
+});
+
+document.querySelector("#refresh").addEventListener("click", () => {
+    loadChargers(currentTown).catch((error) => {
+        console.error(error);
+        status.textContent = `Greška: ${error.message}`;
+    });
+});
+
+document.querySelector("#verified-only").addEventListener("change", applyFilters);
+document.querySelector("#min-points").addEventListener("input", applyFilters);
+
 loadChargers(townInput.value).catch((error) => {
     console.error(error);
     status.textContent = `Greška: ${error.message}`;
+});
+
+const syncButton = document.querySelector("#sync");
+
+syncButton.addEventListener("click", async () => {
+    syncButton.disabled = true;
+    status.textContent = "Preuzimanje najnovijih podataka sa Open Charge Map...";
+
+    try {
+        const response = await fetch(`${API_URL}/sync`, {
+            method: "POST",
+        });
+
+        if (!response.ok) {
+            throw new Error(`API greška: HTTP ${response.status}`);
+        }
+
+        const result = await response.json();
+
+        await loadChargers(currentTown);
+
+        status.textContent =
+            `Sinhronizacija završena. Ažurirano: ${result.count}, obrisano: ${result.deleted}.`;
+    } catch (error) {
+        console.error(error);
+        status.textContent = `Greška pri sinhronizaciji: ${error.message}`;
+    } finally {
+        syncButton.disabled = false;
+    }
 });

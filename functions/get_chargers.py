@@ -9,26 +9,32 @@ def handler(event, context):
     params = event.get("queryStringParameters") or {}
     town = normalize_town(params.get("town"))
 
-    if not town:
-        return json_response(400, {"error": "Town is required"})
-
-    response = table.query(
-        IndexName="town-index",
-        KeyConditionExpression=Key("town_normalized").eq(town)
-    )
+    if town:
+        response = table.query(
+            IndexName="town-index",
+            KeyConditionExpression=Key("town_normalized").eq(town)
+        )
+    else:
+        response = table.scan()
 
     chargers = response.get("Items", [])
 
     while "LastEvaluatedKey" in response:
-        response = table.query(
-            IndexName="town-index",
-            KeyConditionExpression=Key("town_normalized").eq(town),
-            ExclusiveStartKey=response["LastEvaluatedKey"]
-        )
+        if town:
+            response = table.query(
+                IndexName="town-index",
+                KeyConditionExpression=Key("town_normalized").eq(town),
+                ExclusiveStartKey=response["LastEvaluatedKey"]
+            )
+        else:
+            response = table.scan(
+                ExclusiveStartKey=response["LastEvaluatedKey"]
+            )
+
         chargers.extend(response.get("Items", []))
 
     return json_response(200, {
-        "town": town,
+        "town": town or "Srbija",
         "count": len(chargers),
         "chargers": chargers
     })

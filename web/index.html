@@ -5,16 +5,40 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>EV punjači u Srbiji</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"/>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"/>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
     <header>
-      <h1>EV punjači u Srbiji</h1>
-      <form id="search">
+    <h1>EV punjači u Srbiji</h1>
+    <button type="button" id="sync">Ažuriraj podatke</button>
+    <form id="search">
         <input id="town" type="text" placeholder="Grad, npr. Beograd" value="Beograd" />
-        <button>Pretraži</button>
-      </form>
-      <p id="status"></p>
+        <button type="submit">Pretraži</button>
+        <button type="button" id="all-chargers">Svi punjači</button>
+    </form>
+
+    <details id="filter-menu">
+        <summary>Filteri</summary>
+        <div id="filters">
+            <label>
+                <input type="checkbox" id="verified-only" />
+                Samo verifikovani
+            </label>
+
+            <label for="min-points">
+                Minimalan broj punjačkih mesta:
+                <input type="number" id="min-points" min="0" step="1" value="0" />
+            </label>
+        </div>
+    </details>
+
+    <button type="button" id="refresh" title="Osveži prikaz" aria-label="Osveži prikaz">
+        &#8635;
+    </button>
+
+    <p id="status"></p>
     </header>
 
     <main>
@@ -29,6 +53,8 @@
     </footer>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+    <script src="app.js"></script>
     <script src="app.js"></script>
   </body>
 </html>
