@@ -1,4 +1,5 @@
-const API_URL = "http://2f48d3b8.execute-api.localhost:4566";
+const API_URL = window.APP_CONFIG.API_URL;
+
 const SERBIA_CENTER = [44.0165, 21.0059];
 
 const details = document.querySelector("#details");
@@ -226,7 +227,6 @@ const syncButton = document.querySelector("#sync");
 syncButton.addEventListener("click", async () => {
     syncButton.disabled = true;
     status.textContent = "Preuzimanje najnovijih podataka sa Open Charge Map...";
-
     try {
         const response = await fetch(`${API_URL}/sync`, {
             method: "POST",
